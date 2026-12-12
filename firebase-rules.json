@@ -1,0 +1,39 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        ".read": "$code.matches(/^[A-Z0-9]{5}$/)",
+        ".write": "$code.matches(/^[A-Z0-9]{5}$/)",
+        ".validate": "newData.hasChild('meta')",
+        "meta": {
+          ".validate": "newData.hasChildren(['host','createdAt']) && newData.child('host').isString() && newData.child('host').val().length <= 20 && newData.child('createdAt').isNumber() && newData.child('state').val().length <= 12",
+          "$other": { ".validate": false }
+        },
+        "q": {
+          ".validate": "newData.hasChildren(['text','answer']) && newData.child('text').isString() && newData.child('text').val().length <= 240 && newData.child('answer').isNumber() && newData.child('answer').val() >= 0 && newData.child('answer').val() <= 3",
+          "$other": { ".validate": false }
+        },
+        "players": {
+          "$pid": {
+            ".validate": "newData.hasChildren(['name']) && newData.child('name').isString() && newData.child('name').val().length <= 16",
+            "$other": { ".validate": false }
+          }
+        },
+        "scores": {
+          "$pid": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999" }
+        },
+        "buzz": {
+          ".validate": "newData.hasChildren(['pid','name','at']) && newData.child('pid').isString() && newData.child('name').isString() && newData.child('name').val().length <= 16 && newData.child('at').isNumber()",
+          "$other": { ".validate": false }
+        },
+        "answers": {
+          "$pid": {
+            ".validate": "newData.hasChildren(['choice','ok']) && newData.child('choice').isNumber() && newData.child('ok').isBoolean()",
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
