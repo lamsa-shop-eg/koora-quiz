@@ -17,6 +17,7 @@
   let isHost = false;
   let unsub = [];
   let answerTimer = null;
+  let hostTimer = null;
   let localState = null;
 
   function uid() {
@@ -31,17 +32,29 @@
   function roomLink(code) {
     return location.origin + location.pathname + '#room=' + code;
   }
+  let authReady = null;
   function ensureDb() {
     if (db) return db;
     firebase.initializeApp(window.KQ_FIREBASE);
     db = firebase.database();
     return db;
   }
+  // دخول مجهول تلقائي (من غير أي شاشة تسجيل) — بيحدد uid لكل متصفح
+  function ensureAuth() {
+    ensureDb();
+    if (authReady) return authReady;
+    authReady = firebase.auth().signInAnonymously()
+      .then((cred) => { myId = cred.user.uid; return myId; })
+      .catch((e) => { authReady = null; throw e; });
+    return authReady;
+  }
   function stopListeners() {
     unsub.forEach((u) => { try { u(); } catch (e) {} });
     unsub = [];
     clearInterval(answerTimer);
     answerTimer = null;
+    clearInterval(hostTimer);
+    hostTimer = null;
   }
 
   /* ---------- واجهة ---------- */
@@ -54,14 +67,14 @@
 
   /* ---------- إنشاء روم (الحكم) ---------- */
   function createRoom(hostName) {
-    ensureDb();
     isHost = true;
-    myId = 'h' + uid();
     myName = hostName;
     roomCode = makeCode();
-    roomRef = db.ref('rooms/' + roomCode);
-    roomRef.set({
-      meta: { host: hostName, hostId: myId, createdAt: Date.now(), state: 'lobby', secs: 20 }
+    ensureAuth().then(() => {
+      roomRef = db.ref('rooms/' + roomCode);
+      return roomRef.set({
+        meta: { host: hostName, hostUid: myId, createdAt: Date.now(), state: 'lobby', secs: 20 }
+      });
     }).then(() => {
       toast('الروم جاهزة: ' + roomCode);
       hostScreen();
@@ -77,8 +90,32 @@
       const v = snap.val();
       localState = v;
       if (!v) { toast('الروم اتقفلت'); K.paintHome(); K.show('home'); return; }
+      hostReferee(v);
       hostScreen(v);
     }));
+    clearInterval(hostTimer);
+    hostTimer = setInterval(() => {
+      const v = localState;
+      if (!v || !v.q || !v.buzz || !v.meta || v.meta.state !== 'buzzed') return;
+      const left = v.q.secs * 1000 - (Date.now() - v.buzz.at);
+      if (left <= 0) roomRef.update({ buzz: null, answers: null, 'meta/state': 'asking' });
+    }, 600);
+  }
+
+  /* الحكم هو اللي بيحكم: يحوّل الحالة، ويحسب النقطة — مش اللاعب */
+  function hostReferee(v) {
+    if (!v || !v.meta || !v.q) return;
+    const st = v.meta.state;
+    const b = v.buzz;
+    if (st === 'asking' && b && b.uid) {
+      roomRef.child('meta/state').set('buzzed');
+      return;
+    }
+    if (st === 'buzzed' && b && b.uid && v.answers && v.answers[b.uid]) {
+      const ok = v.answers[b.uid].choice === v.q.answer;
+      if (ok) roomRef.child('scores/' + b.uid).transaction((s) => (s || 0) + 1);
+      roomRef.update({ buzz: null, answers: null, 'meta/state': 'asking' });
+    }
   }
 
   function hostScreen(v) {
@@ -160,21 +197,20 @@
       q: { text, options, answer, secs, n: Date.now() },
       buzz: null,
       answers: null,
-      meta: { host: (localState && localState.meta.host) || myName, hostId: myId, createdAt: (localState && localState.meta.createdAt) || Date.now(), state: 'asking', secs: secs }
+      meta: { host: (localState && localState.meta.host) || myName, hostUid: myId, createdAt: (localState && localState.meta.createdAt) || Date.now(), state: 'asking', secs: secs }
     }).then(() => toast('السؤال اتفتح — مستنيين الـ buzz'));
   }
 
   /* ---------- الانضمام (لاعب) ---------- */
   function joinRoom(code, name) {
-    ensureDb();
     isHost = false;
     roomCode = code.toUpperCase();
     myName = name;
-    myId = 'p' + uid();
-    roomRef = db.ref('rooms/' + roomCode);
-    roomRef.child('players/' + myId).set({ name: name, joinedAt: Date.now() })
-      .then(() => { playerScreen(); playerListen(); })
-      .catch((e) => toast('مش عارف أدخل الروم: ' + e.message));
+    ensureAuth().then(() => {
+      roomRef = db.ref('rooms/' + roomCode);
+      return roomRef.child('players/' + myId).set({ name: name, joinedAt: Date.now() });
+    }).then(() => { playerScreen(); playerListen(); })
+      .catch(() => toast('مش عارف أدخل الروم — اتأكد من الكود'));
   }
 
   function playerListen() {
@@ -222,7 +258,7 @@
       }
     }
 
-    if (meta.state === 'buzzed' && buzz && buzz.pid === myId) {
+    if (meta.state === 'buzzed' && buzz && buzz.uid === myId) {
       body += '<div class="qcard"><h2 class="mode-q">إجابتك؟ (' + ar(q.secs) + ' ثانية)</h2>' +
         '<div class="options" id="ans-opts">' + (q.options || []).map((o, i) =>
           '<button class="opt" data-i="' + i + '"><span class="ltr">' + ['أ', 'ب', 'ج', 'د'][i] + '</span><span class="txt">' + o + '</span></button>').join('') + '</div></div>';
@@ -239,7 +275,7 @@
       }, 400);
     }
 
-    if (meta.state === 'buzzed' && buzz && buzz.pid !== myId) {
+    if (meta.state === 'buzzed' && buzz && buzz.uid !== myId) {
       body += '<div class="qcard buzz-live"><h2 class="mode-q">🔔 ' + buzz.name + ' بيجاوب…</h2></div>';
     }
 
@@ -251,10 +287,9 @@
       bz.disabled = true;
       roomRef.child('buzz').transaction((cur) => {
         if (cur) return; // حد سبقك
-        return { pid: myId, name: myName, at: Date.now() };
+        return { uid: myId, name: myName, at: Date.now() };
       }).then(() => {
         sfx.tap();
-        roomRef.child('meta/state').transaction((s) => (s === 'asking' ? 'buzzed' : s));
       }).catch(() => toast('حصلت مشكلة في الاتصال'));
     };
 
@@ -268,21 +303,10 @@
     if (!localState || !localState.q) return;
     const q = localState.q;
     const ok = choice >= 0 && choice === q.answer;
-    const pid = myId;
-    roomRef.child('answers/' + pid).set({ choice: choice, ok: ok }).then(() => {
-      if (ok) {
-        roomRef.child('scores/' + pid).transaction((s) => (s || 0) + 1);
-        toast('صح! +١ نقطة ✅');
-        sfx.ok();
-      } else {
-        toast(choice < 0 ? 'خلص الوقت ⏰' : 'غلط ❌');
-        sfx.no();
-      }
-      roomRef.child('meta/state').set('reveal');
-      setTimeout(() => {
-        if (roomRef) roomRef.child('buzz').remove();
-      }, 800);
-    });
+    roomRef.child('answers/' + myId).set({ choice: choice }).then(() => {
+      if (ok) { toast('صح! +١ نقطة ✅'); sfx.ok(); }
+      else { toast(choice < 0 ? 'خلص الوقت ⏰' : 'غلط ❌'); sfx.no(); }
+    }).catch(() => toast('حصلت مشكلة في الاتصال'));
   }
 
   /* ---------- شاشات الدخول ---------- */

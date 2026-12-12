@@ -2,37 +2,118 @@
   "rules": {
     "rooms": {
       "$code": {
-        ".read": "$code.matches(/^[A-Z0-9]{5}$/)",
-        ".write": "$code.matches(/^[A-Z0-9]{5}$/)",
+        ".read": "auth != null && $code.matches(/^[A-Z0-9]{5}$/) && (root.child('rooms').child($code).child('meta').child('hostUid').val() === auth.uid || data.child('players').child(auth.uid).exists())",
+        ".write": "auth != null && $code.matches(/^[A-Z0-9]{5}$/) && !data.exists() && newData.child('meta').child('hostUid').val() === auth.uid",
         ".validate": "newData.hasChild('meta')",
         "meta": {
-          ".validate": "newData.hasChildren(['host','createdAt']) && newData.child('host').isString() && newData.child('host').val().length <= 20 && newData.child('createdAt').isNumber() && newData.child('state').val().length <= 12",
-          "$other": { ".validate": false }
+          ".write": "auth != null && root.child('rooms').child($code).child('meta').child('hostUid').val() === auth.uid",
+          "host": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
+          },
+          "hostUid": {
+            ".validate": "newData.isString() && newData.val() === auth.uid"
+          },
+          "createdAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "state": {
+            ".validate": "newData.isString() && newData.val().length <= 12"
+          },
+          "secs": {
+            ".validate": "newData.isNumber() && newData.val() >= 5 && newData.val() <= 120"
+          },
+          "endedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
         },
         "q": {
-          ".validate": "newData.hasChildren(['text','answer']) && newData.child('text').isString() && newData.child('text').val().length <= 240 && newData.child('answer').isNumber() && newData.child('answer').val() >= 0 && newData.child('answer').val() <= 3",
-          "$other": { ".validate": false }
+          ".write": "auth != null && root.child('rooms').child($code).child('meta').child('hostUid').val() === auth.uid",
+          "text": {
+            ".validate": "newData.isString() && newData.val().length <= 240"
+          },
+          "options": {
+            "0": {
+              ".validate": "newData.isString() && newData.val().length <= 80"
+            },
+            "1": {
+              ".validate": "newData.isString() && newData.val().length <= 80"
+            },
+            "2": {
+              ".validate": "newData.isString() && newData.val().length <= 80"
+            },
+            "3": {
+              ".validate": "newData.isString() && newData.val().length <= 80"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "answer": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3"
+          },
+          "secs": {
+            ".validate": "newData.isNumber() && newData.val() >= 5 && newData.val() <= 120"
+          },
+          "n": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
         },
         "players": {
-          "$pid": {
-            ".validate": "newData.hasChildren(['name']) && newData.child('name').isString() && newData.child('name').val().length <= 16",
-            "$other": { ".validate": false }
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && !data.exists()",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 16"
+            },
+            "joinedAt": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "buzz": {
+          ".write": "auth != null && (root.child('rooms').child($code).child('meta').child('hostUid').val() === auth.uid || (root.child('rooms').child($code).child('meta').child('state').val() === 'asking' && !data.exists()))",
+          ".validate": "!newData.exists() || (newData.hasChildren(['uid','name','at']) && newData.child('uid').val() === auth.uid)",
+          "uid": {
+            ".validate": "newData.isString() && newData.val() === auth.uid"
+          },
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 16"
+          },
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "answers": {
+          "$uid": {
+            ".write": "auth != null && (root.child('rooms').child($code).child('meta').child('hostUid').val() === auth.uid || (auth.uid === $uid && !data.exists() && root.child('rooms').child($code).child('meta').child('state').val() === 'buzzed' && root.child('rooms').child($code).child('buzz').child('uid').val() === auth.uid))",
+            "choice": {
+              ".validate": "newData.isNumber() && newData.val() >= -1 && newData.val() <= 3"
+            },
+            "$other": {
+              ".validate": false
+            }
           }
         },
         "scores": {
-          "$pid": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999" }
-        },
-        "buzz": {
-          ".validate": "newData.hasChildren(['pid','name','at']) && newData.child('pid').isString() && newData.child('name').isString() && newData.child('name').val().length <= 16 && newData.child('at').isNumber()",
-          "$other": { ".validate": false }
-        },
-        "answers": {
-          "$pid": {
-            ".validate": "newData.hasChildren(['choice','ok']) && newData.child('choice').isNumber() && newData.child('ok').isBoolean()",
-            "$other": { ".validate": false }
+          "$uid": {
+            ".write": "auth != null && root.child('rooms').child($code).child('meta').child('hostUid').val() === auth.uid",
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999"
           }
         },
-        "$other": { ".validate": false }
+        "$other": {
+          ".validate": false
+        }
       }
     }
   }
