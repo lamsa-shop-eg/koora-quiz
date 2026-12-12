@@ -1,5 +1,5 @@
 /* ============================================================
-   كورة كويز — منطق اللعبة
+   هاتريك — منطق اللعبة
    كل التقدم (نقاط، مستويات، مشتريات) محفوظ في localStorage
    ============================================================ */
 (function () {
@@ -687,8 +687,8 @@
       : challengeLink(ch.seed, other, correct);
     add('📤 ابعت اللينك', 'primary', async () => {
       const txt = other == null
-        ? 'تحدي كورة كويز — نفس الأسئلة للاتنين: ' + link
-        : 'نتيجتي في تحدي كورة كويز: ' + ar(correct) + ' من ' + ar(total) + ' — العب انت كمان: ' + link;
+        ? 'تحدي هاتريك — نفس الأسئلة للاتنين: ' + link
+        : 'نتيجتي في تحدي هاتريك: ' + ar(correct) + ' من ' + ar(total) + ' — العب انت كمان: ' + link;
       try {
         if (navigator.share) { await navigator.share({ text: txt }); return; }
         await navigator.clipboard.writeText(link);
