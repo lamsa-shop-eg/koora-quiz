@@ -1,5 +1,5 @@
 /* هاتريك — offline cache */
-const CACHE = 'hattrick-v12';
+const CACHE = 'hattrick-v13';
 const ASSETS = [
   './',
   './index.html',
@@ -18,7 +18,7 @@ const ASSETS = [
   './assets/js/vendor/firebase-database-compat.js?v=12',
   './assets/js/vendor/firebase-auth-compat.js?v=12',
   './assets/js/firebase-config.js?v=12',
-  './assets/js/room.js?v=12',
+  './assets/js/room.js?v=13',
   './assets/fonts/cairo-arabic.woff2',
   './assets/fonts/cairo-latin.woff2'
 ];

@@ -148,6 +148,11 @@
       body += '<div class="qcard"><h2 class="mode-q">النتايج</h2>' + scoreRows(players, scores) + '</div>';
     }
 
+    if (v.meta && v.meta.state === 'ended') {
+      body += '<div class="qcard"><h2 class="mode-q">خلصت الجولة</h2>' +
+        '<button class="btn ghost wide" id="close-room">اقفل الروم وامسحه</button></div>';
+    }
+
     body += '<div class="qcard"><h2 class="mode-q">اسأل سؤال</h2>' +
       '<button class="btn ghost wide" id="pick-bank">🎲 سؤال عشوائي من البنك</button>' +
       '<div class="custom-q"><input id="cq-text" placeholder="أو اكتب سؤالك" maxlength="200">' +
@@ -173,6 +178,16 @@
       $('cq-ans').value = '1';
     };
     $('ask-btn').onclick = askQuestion;
+    const cr = $('close-room');
+    if (cr) {
+      let armed = false;
+      cr.onclick = () => {
+        if (!armed) { armed = true; cr.textContent = 'متأكد؟ دوس تاني عشان الروم تتمسح'; return; }
+        cr.disabled = true;
+        roomRef.remove().then(() => { toast('الروم اتقفلت'); K.paintHome(); K.show('home'); })
+          .catch(() => { cr.disabled = false; toast('مش عارف أقفل الروم'); });
+      };
+    }
     $('end-btn').onclick = () => {
       roomRef.child('meta/state').set('ended');
       roomRef.child('meta/endedAt').set(Date.now());
