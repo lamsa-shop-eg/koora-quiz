@@ -62,7 +62,9 @@
   const DEF = {
     v: 1, points: 0, earned: 0, unlocked: 1,
     levels: {}, powerups: { fifty: 0, time: 0, skip: 0, freeze: 0, audience: 0 },
-    cat: 'mix', diff: 'medium', sound: true
+    cat: 'mix', diff: 'medium', sound: true,
+    used: [],           // أسئلة اتلعبت في الجولة الحالية (ممنوع تتكرر)
+    modes: {}           // أحسن نتيجة لكل وضع من الأوضاع التانية
   };
   function load() {
     try {
@@ -72,7 +74,9 @@
       return {
         ...DEF, ...p,
         levels: p.levels || {},
-        powerups: { ...DEF.powerups, ...(p.powerups || {}) }
+        powerups: { ...DEF.powerups, ...(p.powerups || {}) },
+        used: Array.isArray(p.used) ? p.used : [],
+        modes: p.modes || {}
       };
     } catch (e) { return JSON.parse(JSON.stringify(DEF)); }
   }
@@ -206,19 +210,37 @@
   }
 
   /* ---------- اختيار الأسئلة ---------- */
+  function bankFor(cat) {
+    return (window.QUESTIONS || []).filter((q) => cat === 'mix' || q.cat === cat);
+  }
+
+  /* اختيار الأسئلة: ممنوع تكرار جوّه المستوى، وممنوع تكرار بين المستويات
+     في نفس الجولة. البول بيتفضّى الأول، وبعدها بس بيبدأ يعيد من الأول. */
   function pickQuestions(cat, count, startTier) {
-    const bank = (window.QUESTIONS || []).filter((q) => cat === 'mix' || q.cat === cat);
-    const used = new Set();
+    const bank = bankFor(cat);
+    const bankIds = new Set(bank.map((q) => q.id));
+    let used = new Set((S.used || []).filter((id) => bankIds.has(id)));
+
+    // لو الفاضي في البول أقل من عدد أسئلة المستوى، نبدأ جولة جديدة للوضع ده
+    const fresh = bank.filter((q) => !used.has(q.id));
+    if (fresh.length < count) {
+      used = new Set();
+      S.used = (S.used || []).filter((id) => !bankIds.has(id));
+      toast('خلصنا أسئلة الجولة — بدأنا لفة جديدة 🔄');
+    }
+
     const out = [];
     for (let i = 0; i < count; i++) {
       const tier = clamp(startTier + Math.floor(i / ESCALATE_EVERY), 1, 3);
       let pool = bank.filter((q) => q.d === tier && !used.has(q.id));
       if (!pool.length) pool = bank.filter((q) => !used.has(q.id));
-      if (!pool.length) { used.clear(); pool = bank; }
+      if (!pool.length) { used = new Set(); pool = bank; }
       const q = pool[Math.floor(Math.random() * pool.length)];
       used.add(q.id);
+      S.used = Array.from(used);
       out.push({ q, tier });
     }
+    save();
     return out;
   }
 
@@ -253,7 +275,7 @@
     G.usedThisQ = new Set();
     G.frozen = 0;
 
-    $('q-level').textContent = 'المستوى ' + ar(G.level) + ' · ' + LEVELS[G.level - 1].name;
+    $('q-level').textContent = G.challenge ? 'تحدي الأصحاب' : ('المستوى ' + ar(G.level) + ' · ' + LEVELS[G.level - 1].name);
     $('q-count').textContent = 'سؤال ' + ar(G.i + 1) + ' من ' + ar(G.qs.length);
     $('q-score').textContent = ar(G.score);
     $('bar-progress').style.width = ((G.i) / G.qs.length * 100) + '%';
@@ -473,6 +495,7 @@
   function endLevel() {
     G.done = true;
     clearInterval(G.timerId);
+    if (G.challenge) return endChallenge();
     const correct = G.correct, total = G.qs.length;
     const passed = correct >= PASS;
     const stars = correct === total ? 3 : correct >= 8 ? 2 : correct >= PASS ? 1 : 0;
@@ -579,6 +602,111 @@
       }
     };
   });
+
+
+  /* ---------- تحدي الأصحاب ---------- */
+  function hashSeed(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function shuffleRng(arr, rng) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  function newSeed() {
+    return Math.random().toString(36).slice(2, 8);
+  }
+  function challengeLink(seed, aScore, bScore) {
+    const base = location.origin + location.pathname;
+    let h = '#c=' + seed + '&s=' + aScore;
+    if (bScore != null) h += '&b=' + bScore;
+    return base + h;
+  }
+  function startChallenge(seed, otherScore) {
+    seed = seed || newSeed();
+    const rng = mulberry32(hashSeed(seed));
+    const bank = (window.QUESTIONS || []).slice();
+    // نفس الترتيب عند الاتنين لأن البذرة واحدة
+    const pool = shuffleRng(bank, rng).slice(0, 10);
+    G = {
+      level: 0, qs: pool.map((q) => ({ q, tier: q.d })), i: 0, correct: 0, score: 0,
+      streak: 0, tierBoost: 0, locked: false, tLeft: 0, tTotal: 1, frozen: 0,
+      timerId: null, usedThisQ: new Set(), done: false,
+      challenge: { seed, otherScore: otherScore == null ? null : otherScore }
+    };
+    show('quiz');
+    renderQuestion();
+  }
+  function endChallenge() {
+    const correct = G.correct, total = G.qs.length;
+    const pts = G.score + correct * 50;
+    S.points += pts; S.earned += pts; save(); paintPoints();
+    const ch = G.challenge;
+    const other = ch.otherScore;
+
+    $('res-stars').textContent = '★'.repeat(correct >= 9 ? 3 : correct >= 7 ? 2 : correct >= 5 ? 1 : 0) +
+                                 '☆'.repeat(3 - (correct >= 9 ? 3 : correct >= 7 ? 2 : correct >= 5 ? 1 : 0));
+    $('res-title').textContent = other == null ? 'نتيجتك في التحدي' : 'نتيجة التحدي';
+    $('res-correct').textContent = ar(correct) + '/' + ar(total);
+    $('res-points').textContent = ar(pts);
+    $('res-best').textContent = ar(other == null ? S.points : other);
+    $('res-line').textContent = other == null
+      ? 'ابعت اللينك لصاحبك، وهو هيلعب نفس الأسئلة بنفس الترتيب — من غير ما حد يشوف إجابات حد.'
+      : (correct > other ? 'كسبت التحدي 🏆 (' + ar(correct) + ' ضد ' + ar(other) + ')'
+        : correct === other ? 'تعادل (' + ar(correct) + ' لكل واحد)'
+        : 'صاحبك كسب التحدي (' + ar(other) + ' ضد ' + ar(correct) + ')');
+    $('res-wallet').textContent = ar(S.points);
+
+    const box = $('res-actions');
+    box.innerHTML = '';
+    const add = (label, cls, fn) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn ' + cls; b.textContent = label;
+      b.onclick = fn; box.appendChild(b);
+    };
+    const link = other == null
+      ? challengeLink(ch.seed, correct, null)
+      : challengeLink(ch.seed, other, correct);
+    add('📤 ابعت اللينك', 'primary', async () => {
+      const txt = other == null
+        ? 'تحدي كورة كويز — نفس الأسئلة للاتنين: ' + link
+        : 'نتيجتي في تحدي كورة كويز: ' + ar(correct) + ' من ' + ar(total) + ' — العب انت كمان: ' + link;
+      try {
+        if (navigator.share) { await navigator.share({ text: txt }); return; }
+        await navigator.clipboard.writeText(link);
+        toast('اللينك اتنسخ — ابعته لصاحبك');
+      } catch (e) { toast('انسخ اللينك من تحت'); }
+    });
+    add('تحدي جديد', 'ghost', () => startChallenge(newSeed(), null));
+    add('الرئيسية', 'ghost', () => { paintHome(); show('home'); });
+    show('result');
+  }
+
+  /* ---------- واجهة بسيطة للأوضاع التانية ---------- */
+  window.KQ = {
+    get state() { return S; },
+    save, toast, ask, show, paintPoints, sfx, ar, on, $, startChallenge, newSeed, challengeLink,
+    addPoints(n) { S.points += n; S.earned += n; save(); paintPoints(); },
+    modeBest(mode, v) {
+      S.modes = S.modes || {};
+      const cur = S.modes[mode] || 0;
+      if (v > cur) { S.modes[mode] = v; save(); return true; }
+      return false;
+    }
+  };
 
   /* ---------- تشغيل ---------- */
   paintHome();

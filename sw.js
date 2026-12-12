@@ -1,14 +1,16 @@
 /* كورة كويز — offline cache */
-const CACHE = 'koora-quiz-v6';
+const CACHE = 'koora-quiz-v7';
 const ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './assets/icon.svg',
-  './assets/css/fonts.css?v=6',
-  './assets/css/style.css?v=6',
-  './assets/js/questions.js?v=6',
-  './assets/js/app.js?v=6',
+  './assets/css/fonts.css?v=7',
+  './assets/css/style.css?v=7',
+  './assets/js/questions.js?v=7',
+  './assets/js/app.js?v=7',
+  './assets/js/modes-data.js?v=7',
+  './assets/js/modes.js?v=7',
   './assets/fonts/cairo-arabic.woff2',
   './assets/fonts/cairo-latin.woff2'
 ];
