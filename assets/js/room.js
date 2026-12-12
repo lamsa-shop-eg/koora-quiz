@@ -1,0 +1,332 @@
+/* ============================================================
+   كورة كويز — وضع «العب مع صحابك» (Firebase Realtime Database)
+   الحكم بيفتح روم، اللاعيبة يدخلوا بلينك، وأول واحد يدوس الزرار
+   الأحمر بيجاوب في مدة محددة. النتايج بتترتب في الآخر.
+   ============================================================ */
+(function () {
+  'use strict';
+  const K = window.KQ;
+  if (!K || !window.KQ_FIREBASE) return;
+  const $ = K.$, ar = K.ar, toast = K.toast, sfx = K.sfx;
+
+  let db = null;
+  let roomRef = null;
+  let roomCode = null;
+  let myId = null;
+  let myName = '';
+  let isHost = false;
+  let unsub = [];
+  let answerTimer = null;
+  let localState = null;
+
+  function uid() {
+    return Math.random().toString(36).slice(2, 10);
+  }
+  function makeCode() {
+    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let c = '';
+    for (let i = 0; i < 5; i++) c += abc[Math.floor(Math.random() * abc.length)];
+    return c;
+  }
+  function roomLink(code) {
+    return location.origin + location.pathname + '#room=' + code;
+  }
+  function ensureDb() {
+    if (db) return db;
+    firebase.initializeApp(window.KQ_FIREBASE);
+    db = firebase.database();
+    return db;
+  }
+  function stopListeners() {
+    unsub.forEach((u) => { try { u(); } catch (e) {} });
+    unsub = [];
+    clearInterval(answerTimer);
+    answerTimer = null;
+  }
+
+  /* ---------- واجهة ---------- */
+  function shell(title, sub, bodyHtml) {
+    $('room-title').textContent = title;
+    $('room-sub').textContent = sub;
+    $('room-body').innerHTML = bodyHtml;
+    K.show('room');
+  }
+
+  /* ---------- إنشاء روم (الحكم) ---------- */
+  function createRoom(hostName) {
+    ensureDb();
+    isHost = true;
+    myId = 'h' + uid();
+    myName = hostName;
+    roomCode = makeCode();
+    roomRef = db.ref('rooms/' + roomCode);
+    roomRef.set({
+      meta: { host: hostName, hostId: myId, createdAt: Date.now(), state: 'lobby', secs: 20 }
+    }).then(() => {
+      toast('الروم جاهزة: ' + roomCode);
+      hostScreen();
+      hostListen();
+    }).catch((e) => {
+      toast('مش عارف أعمل الروم: ' + e.message);
+    });
+  }
+
+  function hostListen() {
+    stopListeners();
+    unsub.push(roomRef.on('value', (snap) => {
+      const v = snap.val();
+      localState = v;
+      if (!v) { toast('الروم اتقفلت'); K.paintHome(); K.show('home'); return; }
+      hostScreen(v);
+    }));
+  }
+
+  function hostScreen(v) {
+    v = v || localState || {};
+    const players = v.players || {};
+    const names = Object.keys(players).map((k) => players[k].name);
+    const buzz = v.buzz;
+    const scores = v.scores || {};
+    const q = v.q;
+
+    let body = '';
+    body += '<div class="qcard room-code-card"><div class="qtag">كود الروم</div>' +
+      '<div class="room-code">' + roomCode + '</div>' +
+      '<button class="btn tiny wide" id="copy-link">📤 انسخ لينك الروم</button></div>';
+
+    body += '<div class="qcard"><h2 class="mode-q">اللاعيبة (' + ar(names.length) + ')</h2>' +
+      '<div class="player-chips">' + (names.length ? names.map((n) => '<span class="pchip">' + n + '</span>').join('') : '<span class="muted">لسه محدش دخل… ابعت اللينك</span>') + '</div></div>';
+
+    if (v.meta && v.meta.state === 'buzzed' && buzz) {
+      body += '<div class="qcard buzz-live"><h2 class="mode-q">🔔 ' + buzz.name + ' داس الأول!</h2>' +
+        '<p class="clue-line">مستنيين إجابته…</p></div>';
+    }
+
+    if (q) {
+      body += '<div class="qcard"><div class="qtag">السؤال الحالي</div><h2 class="mode-q">' + q.text + '</h2>' +
+        '<div class="opts-mini">' + (q.options || []).map((o, i) => '<div class="opt-mini' + (i === q.answer ? ' right' : '') + '">' + o + '</div>').join('') + '</div></div>';
+    }
+
+    if (scores && Object.keys(scores).length) {
+      body += '<div class="qcard"><h2 class="mode-q">النتايج</h2>' + scoreRows(players, scores) + '</div>';
+    }
+
+    body += '<div class="qcard"><h2 class="mode-q">اسأل سؤال</h2>' +
+      '<button class="btn ghost wide" id="pick-bank">🎲 سؤال عشوائي من البنك</button>' +
+      '<div class="custom-q"><input id="cq-text" placeholder="أو اكتب سؤالك" maxlength="200">' +
+      '<input id="cq-o1" placeholder="اختيار ١"><input id="cq-o2" placeholder="اختيار ٢">' +
+      '<input id="cq-o3" placeholder="اختيار ٣"><input id="cq-o4" placeholder="اختيار ٤">' +
+      '<input id="cq-ans" type="number" min="1" max="4" placeholder="رقم الإجابة الصح (١–٤)"></div>' +
+      '<div class="secs-row"><span>ثواني السؤال</span><input id="cq-secs" type="number" min="5" max="120" value="20"></div>' +
+      '<button class="btn primary wide" id="ask-btn">اسأل ▶</button>' +
+      '<button class="btn ghost wide" id="end-btn">إنهاء الروم وإظهار النتايج</button></div>';
+
+    shell('الحكم', 'كود ' + roomCode, body);
+
+    $('copy-link').onclick = async () => {
+      try { await navigator.clipboard.writeText(roomLink(roomCode)); toast('اتنسخ — ابعته للاعيبة'); }
+      catch (e) { toast(roomLink(roomCode)); }
+    };
+    $('pick-bank').onclick = () => {
+      const bank = window.QUESTIONS || [];
+      const q = bank[Math.floor(Math.random() * bank.length)];
+      $('cq-text').value = q.q;
+      $('cq-o1').value = q.a[0]; $('cq-o2').value = q.a[1];
+      $('cq-o3').value = q.a[2]; $('cq-o4').value = q.a[3];
+      $('cq-ans').value = '1';
+    };
+    $('ask-btn').onclick = askQuestion;
+    $('end-btn').onclick = () => {
+      roomRef.child('meta/state').set('ended');
+      roomRef.child('meta/endedAt').set(Date.now());
+    };
+  }
+
+  function scoreRows(players, scores) {
+    const rows = Object.keys(players)
+      .map((pid) => ({ name: players[pid].name, score: scores[pid] || 0 }))
+      .sort((a, b) => b.score - a.score);
+    return '<div class="score-list">' + rows.map((r, i) =>
+      '<div class="score-row"><span class="rank">' + ar(i + 1) + '</span><span class="nm">' + r.name + '</span><b>' + ar(r.score) + '</b></div>').join('') + '</div>';
+  }
+
+  function askQuestion() {
+    const text = ($('cq-text').value || '').trim();
+    const options = [1, 2, 3, 4].map((i) => ($('cq-o' + i).value || '').trim());
+    const answer = Math.max(0, Math.min(3, (parseInt($('cq-ans').value, 10) || 1) - 1));
+    const secs = Math.max(5, Math.min(120, parseInt($('cq-secs').value, 10) || 20));
+    if (!text || options.some((o) => !o)) { toast('اكمل السؤال والاختيارات الأربعة'); return; }
+    roomRef.update({
+      q: { text, options, answer, secs, n: Date.now() },
+      buzz: null,
+      answers: null,
+      meta: { host: (localState && localState.meta.host) || myName, hostId: myId, createdAt: (localState && localState.meta.createdAt) || Date.now(), state: 'asking', secs: secs }
+    }).then(() => toast('السؤال اتفتح — مستنيين الـ buzz'));
+  }
+
+  /* ---------- الانضمام (لاعب) ---------- */
+  function joinRoom(code, name) {
+    ensureDb();
+    isHost = false;
+    roomCode = code.toUpperCase();
+    myName = name;
+    myId = 'p' + uid();
+    roomRef = db.ref('rooms/' + roomCode);
+    roomRef.child('players/' + myId).set({ name: name, joinedAt: Date.now() })
+      .then(() => { playerScreen(); playerListen(); })
+      .catch((e) => toast('مش عارف أدخل الروم: ' + e.message));
+  }
+
+  function playerListen() {
+    stopListeners();
+    unsub.push(roomRef.on('value', (snap) => {
+      const v = snap.val();
+      localState = v;
+      if (!v) { toast('الروم اتقفلت'); K.paintHome(); K.show('home'); return; }
+      playerScreen(v);
+    }));
+  }
+
+  function playerScreen(v) {
+    v = v || localState || {};
+    const meta = v.meta || {};
+    const q = v.q;
+    const players = v.players || {};
+    const scores = v.scores || {};
+    const buzz = v.buzz;
+    const me = players[myId] || {};
+
+    if (meta.state === 'ended') {
+      const rows = Object.keys(players).map((pid) => ({ name: players[pid].name, score: scores[pid] || 0, me: pid === myId }))
+        .sort((a, b) => b.score - a.score);
+      shell('النتايج', 'الروم ' + roomCode,
+        '<div class="result-card"><div class="stars">🏆</div><h2>خلصت الجولة</h2>' +
+        '<div class="score-list">' + rows.map((r, i) => '<div class="score-row' + (r.me ? ' me' : '') + '"><span class="rank">' + ar(i + 1) + '</span><span class="nm">' + r.name + (r.me ? ' (انت)' : '') + '</span><b>' + ar(r.score) + '</b></div>').join('') + '</div>' +
+        '<div class="res-actions"><button class="btn primary" id="again2">روم تانية</button><button class="btn ghost" id="home4">الرئيسية</button></div></div>');
+      $('again2').onclick = () => { K.paintHome(); K.show('home'); };
+      $('home4').onclick = () => { K.paintHome(); K.show('home'); };
+      return;
+    }
+
+    let body = '';
+    body += '<div class="qcard"><div class="qtag">انت: ' + me.name + '</div>' +
+      '<h2 class="mode-q">' + (q ? q.text : 'مستنيين الحكم يسأل…') + '</h2>' +
+      (q ? '<div class="opts-mini">' + (q.options || []).map((o, i) => '<div class="opt-mini">' + o + '</div>').join('') + '</div>' : '') +
+      '</div>';
+
+    if (meta.state === 'asking' && q) {
+      if (buzz) {
+        body += '<div class="qcard buzz-live"><h2 class="mode-q">🔔 ' + buzz.name + ' داس الأول</h2><p class="clue-line">استنى دوره</p></div>';
+      } else {
+        body += '<button class="buzz-btn" id="buzz">دُوس!</button>';
+      }
+    }
+
+    if (meta.state === 'buzzed' && buzz && buzz.pid === myId) {
+      body += '<div class="qcard"><h2 class="mode-q">إجابتك؟ (' + ar(q.secs) + ' ثانية)</h2>' +
+        '<div class="options" id="ans-opts">' + (q.options || []).map((o, i) =>
+          '<button class="opt" data-i="' + i + '"><span class="ltr">' + ['أ', 'ب', 'ج', 'د'][i] + '</span><span class="txt">' + o + '</span></button>').join('') + '</div></div>';
+      const startedAt = buzz.at;
+      clearInterval(answerTimer);
+      answerTimer = setInterval(() => {
+        const left = Math.round((q.secs * 1000 - (Date.now() - startedAt)) / 1000);
+        const el = $('ans-left');
+        if (el) el.textContent = ar(Math.max(0, left)) + ' ث';
+        if (left <= 0) {
+          clearInterval(answerTimer);
+          submitAnswer(-1);
+        }
+      }, 400);
+    }
+
+    if (meta.state === 'buzzed' && buzz && buzz.pid !== myId) {
+      body += '<div class="qcard buzz-live"><h2 class="mode-q">🔔 ' + buzz.name + ' بيجاوب…</h2></div>';
+    }
+
+    body += '<div class="qcard"><h2 class="mode-q">النتايج</h2>' + scoreRows(players, scores) + '</div>';
+    shell('لاعب', 'الروم ' + roomCode, body);
+
+    const bz = $('buzz');
+    if (bz) bz.onclick = () => {
+      bz.disabled = true;
+      roomRef.child('buzz').transaction((cur) => {
+        if (cur) return; // حد سبقك
+        return { pid: myId, name: myName, at: Date.now() };
+      }).then(() => {
+        sfx.tap();
+        roomRef.child('meta/state').transaction((s) => (s === 'asking' ? 'buzzed' : s));
+      }).catch(() => toast('حصلت مشكلة في الاتصال'));
+    };
+
+    document.querySelectorAll('#ans-opts .opt').forEach((b) => {
+      b.onclick = () => submitAnswer(+b.dataset.i);
+    });
+  }
+
+  function submitAnswer(choice) {
+    clearInterval(answerTimer);
+    if (!localState || !localState.q) return;
+    const q = localState.q;
+    const ok = choice >= 0 && choice === q.answer;
+    const pid = myId;
+    roomRef.child('answers/' + pid).set({ choice: choice, ok: ok }).then(() => {
+      if (ok) {
+        roomRef.child('scores/' + pid).transaction((s) => (s || 0) + 1);
+        toast('صح! +١ نقطة ✅');
+        sfx.ok();
+      } else {
+        toast(choice < 0 ? 'خلص الوقت ⏰' : 'غلط ❌');
+        sfx.no();
+      }
+      roomRef.child('meta/state').set('reveal');
+      setTimeout(() => {
+        if (roomRef) roomRef.child('buzz').remove();
+      }, 800);
+    });
+  }
+
+  /* ---------- شاشات الدخول ---------- */
+  function openLobby(prefillCode) {
+    const code = (prefillCode || '').toUpperCase();
+    shell('العب مع صحابك', 'حكم ولا لاعب؟',
+      '<div class="qcard"><h2 class="mode-q">ابدأ روم جديدة</h2>' +
+      '<input id="host-name" placeholder="اسمك (الحكم)" maxlength="16">' +
+      '<button class="btn primary wide" id="do-host">🎙 اعمل روم كحكم</button></div>' +
+      '<div class="qcard"><h2 class="mode-q">دخول على روم</h2>' +
+      '<input id="join-name" placeholder="اسمك" maxlength="16">' +
+      '<input id="join-code" placeholder="كود الروم (٥ حروف)" maxlength="5" value="' + code + '">' +
+      '<button class="btn ghost wide" id="do-join">👥 ادخل الروم</button></div>' +
+      '<p class="foot">الحكم بيسأل ويشوف مين دوس الأول. أول واحد يدوس عنده مدة يجاوب فيها — صح = نقطة.</p>');
+
+    $('do-host').onclick = () => {
+      const n = ($('host-name').value || '').trim();
+      if (n.length < 2) { toast('اكتب اسمك'); return; }
+      createRoom(n.slice(0, 16));
+    };
+    $('do-join').onclick = () => {
+      const n = ($('join-name').value || '').trim();
+      const c = ($('join-code').value || '').trim().toUpperCase();
+      if (n.length < 2) { toast('اكتب اسمك'); return; }
+      if (!/^[A-Z0-9]{5}$/.test(c)) { toast('الكود ٥ حروف/أرقام'); return; }
+      joinRoom(c, n.slice(0, 16));
+    };
+  }
+
+  /* ---------- ربط ---------- */
+  const btn = $('mode-party');
+  if (btn) btn.onclick = () => { sfx.tap(); openLobby(''); };
+
+  function fromHash() {
+    const h = location.hash || '';
+    if (h.indexOf('#room=') !== 0) return;
+    const code = h.slice(6).toUpperCase();
+    history.replaceState(null, '', location.pathname);
+    if (!/^[A-Z0-9]{5}$/.test(code)) return;
+    openLobby(code);
+    const jc = $('join-code'); if (jc) jc.value = code;
+    const jn = $('join-name'); if (jn) jn.focus();
+  }
+  fromHash();
+
+  window.KQ.openRoomLobby = openLobby;
+})();

@@ -1,5 +1,5 @@
 /* كورة كويز — offline cache */
-const CACHE = 'koora-quiz-v9';
+const CACHE = 'koora-quiz-v10';
 const ASSETS = [
   './',
   './index.html',
@@ -8,12 +8,16 @@ const ASSETS = [
   './assets/icon-192.png',
   './assets/icon-512.png',
   './assets/icon-512-maskable.png',
-  './assets/css/fonts.css?v=9',
-  './assets/css/style.css?v=9',
-  './assets/js/questions.js?v=9',
-  './assets/js/app.js?v=9',
-  './assets/js/modes-data.js?v=9',
-  './assets/js/modes.js?v=9',
+  './assets/css/fonts.css?v=10',
+  './assets/css/style.css?v=10',
+  './assets/js/questions.js?v=10',
+  './assets/js/app.js?v=10',
+  './assets/js/modes-data.js?v=10',
+  './assets/js/modes.js?v=10',
+  './assets/js/vendor/firebase-app-compat.js?v=10',
+  './assets/js/vendor/firebase-database-compat.js?v=10',
+  './assets/js/firebase-config.js?v=10',
+  './assets/js/room.js?v=10',
   './assets/fonts/cairo-arabic.woff2',
   './assets/fonts/cairo-latin.woff2'
 ];

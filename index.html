@@ -9,8 +9,8 @@
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="assets/css/fonts.css?v=9">
-<link rel="stylesheet" href="assets/css/style.css?v=9">
+<link rel="stylesheet" href="assets/css/fonts.css?v=10">
+<link rel="stylesheet" href="assets/css/style.css?v=10">
 </head>
 <body>
 <div class="bg" aria-hidden="true">
@@ -66,7 +66,14 @@
     </div>
 
     <div class="field-group">
-      <h2 class="label">٣ · أوضاع تانية</h2>
+      <h2 class="label">٣ · العب مع صحابك</h2>
+      <button class="party-card" type="button" id="mode-party">
+        <span class="pc-ic">🎙️</span>
+        <span class="pc-txt"><b>العب مع صحابك</b><small>روم أونلاين: حكم + لاعيبة + زرار الـ buzz</small></span>
+        <span class="pc-go">←</span>
+      </button>
+
+      <h2 class="label" style="margin-top:16px">٤ · أوضاع تانية</h2>
       <div class="modes-grid" id="modes-grid">
         <button class="mode-card" type="button" data-mode="player"><span class="mi">🕵️</span><b>خمّن اللاعب</b><small>تلميحات بالتدريج</small></button>
         <button class="mode-card" type="button" data-mode="number"><span class="mi">🔢</span><b>الرقم الصعب</b><small>أعلى ولا أقل</small></button>
@@ -142,6 +149,16 @@
     <div id="mode-body"></div>
   </section>
 
+  <!-- ===================== ROOM ===================== -->
+  <section class="screen" id="scr-room">
+    <header class="topbar">
+      <button class="icon-btn" type="button" data-back="home" aria-label="رجوع">→</button>
+      <div class="top-title"><b id="room-title">العب مع صحابك</b><small id="room-sub">—</small></div>
+      <div class="quiz-score"><span aria-hidden="true">🪙</span><b id="room-points">٠</b></div>
+    </header>
+    <div id="room-body"></div>
+  </section>
+
   <!-- ===================== RESULT ===================== -->
   <section class="screen" id="scr-result">
     <div class="result-card">
@@ -184,9 +201,13 @@
   </div>
 </div>
 
-<script src="assets/js/questions.js?v=9"></script>
-<script src="assets/js/app.js?v=9"></script>
-<script src="assets/js/modes-data.js?v=9"></script>
-<script src="assets/js/modes.js?v=9"></script>
+<script src="assets/js/questions.js?v=10"></script>
+<script src="assets/js/app.js?v=10"></script>
+<script src="assets/js/modes-data.js?v=10"></script>
+<script src="assets/js/modes.js?v=10"></script>
+<script src="assets/js/vendor/firebase-app-compat.js?v=10"></script>
+<script src="assets/js/vendor/firebase-database-compat.js?v=10"></script>
+<script src="assets/js/firebase-config.js?v=10"></script>
+<script src="assets/js/room.js?v=10"></script>
 </body>
 </html>
