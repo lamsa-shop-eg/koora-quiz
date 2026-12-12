@@ -261,7 +261,12 @@
   }
 
   function tierNow() {
+    if (G.challenge) {
+      const cur = G.qs[G.i];
+      return clamp((cur && cur.tier) || 2, 1, 3);
+    }
     const L = LEVELS.find((l) => l.n === G.level);
+    if (!L) return 2;
     return clamp(L.tier + DIFF[S.diff].off + Math.floor(G.i / ESCALATE_EVERY) + G.tierBoost, 1, 3);
   }
 
