@@ -212,10 +212,11 @@ b,strong{font-weight:900}
 .bar.progress i{background:linear-gradient(90deg,var(--green),#7ef0b6)}
 .bar.timer i{background:linear-gradient(90deg,var(--gold),var(--gold-2))}
 .bar.timer.low i{background:linear-gradient(90deg,var(--red),#ff9a5c)}
-.bar.timer span{
-  position:absolute;inset-inline-end:0;top:-19px;font-size:10px;color:var(--muted);
-  font-variant-numeric:tabular-nums;font-weight:800;
-}
+.timer-row{display:flex;align-items:center;gap:8px}
+.timer-row .bar{flex:1}
+#timer-num{font-size:11px;color:var(--muted);font-weight:800;min-width:38px;text-align:center;font-variant-numeric:tabular-nums}
+#scr-quiz.is-active{display:flex;flex-direction:column;min-height:calc(100dvh - 40px)}
+#scr-quiz .powerups{margin-top:auto}
 
 .qcard{
   background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.035));
