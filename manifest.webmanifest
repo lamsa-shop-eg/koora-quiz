@@ -1,0 +1,16 @@
+{
+  "name": "كورة كويز",
+  "short_name": "كورة كويز",
+  "description": "لعبة أسئلة كورة بالعربي: مستويات، نقاط، ومتجر مساعدات.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#05131a",
+  "theme_color": "#05131a",
+  "icons": [
+    { "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05131a">
+<meta name="description" content="كورة كويز — لعبة أسئلة كورة بالعربي: مستويات بتصعب، نقاط، ومتجر مساعدات.">
+<title>كورة كويز — أسئلة كورة حقيقية</title>
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="assets/css/fonts.css">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<div class="bg" aria-hidden="true">
+  <div class="pitch"></div>
+  <div class="glow g1"></div>
+  <div class="glow g2"></div>
+</div>
+
+<main class="app" id="app">
+
+  <!-- ===================== HOME ===================== -->
+  <section class="screen is-active" id="scr-home">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-ball" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="34" height="34" fill="none">
+            <circle cx="24" cy="24" r="21" stroke="currentColor" stroke-width="3"/>
+            <path d="M24 13l7.5 5.5-2.9 8.8h-9.2L16.5 18.5 24 13z" fill="currentColor"/>
+            <path d="M24 3v7M44 20l-6.6 4.8M38 43l-2.2-8M10 43l2.2-8M4 20l6.6 4.8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <div class="brand-txt">
+          <b>كورة كويز</b>
+          <small>أسئلة كورة حقيقية</small>
+        </div>
+      </div>
+      <button class="coin-pill" id="home-points" type="button" aria-label="نقاطي">
+        <span aria-hidden="true">🪙</span><b>0</b>
+      </button>
+    </header>
+
+    <div class="hero">
+      <h1>من الإحماء<br><em>للنهائي</em></h1>
+      <p>مستويات بتصعب واحدة ورا التانية، نقاط بتتجمع، ومتجر تشتري منه مساعدات تساعدك في الأسئلة.</p>
+    </div>
+
+    <div class="field-group">
+      <h2 class="label">١ · اختار الدوري</h2>
+      <div class="chips" id="cat-chips">
+        <button class="chip" type="button" data-cat="eg"><span aria-hidden="true">🇪🇬</span> مصري</button>
+        <button class="chip" type="button" data-cat="eu"><span aria-hidden="true">🌍</span> أوروبي وعالمي</button>
+        <button class="chip" type="button" data-cat="mix"><span aria-hidden="true">⚽</span> مختلط</button>
+      </div>
+    </div>
+
+    <div class="field-group">
+      <h2 class="label">٢ · اختار الصعوبة</h2>
+      <div class="diff-row" id="diff-row">
+        <button class="diff" type="button" data-diff="easy"><b>سهل</b><small>وقت أطول</small></button>
+        <button class="diff" type="button" data-diff="medium"><b>متوسط</b><small>الطبيعي</small></button>
+        <button class="diff" type="button" data-diff="hard"><b>صعب</b><small>وقت أقل</small></button>
+      </div>
+    </div>
+
+    <button class="btn primary big" id="btn-play" type="button">يلا نلعب ⚽</button>
+    <div class="row-2">
+      <button class="btn ghost" id="btn-shop-home" type="button">🛒 المتجر <span class="pill-count" id="shop-badge">0</span></button>
+      <button class="btn ghost" id="btn-howto" type="button">؟ إزاي تلعب</button>
+    </div>
+    <p class="foot">تقدمك ونقاطك محفوظين على جهازك — من غير تسجيل، وشغال أوفلاين بعد أول مرة.</p>
+  </section>
+
+  <!-- ===================== LEVELS ===================== -->
+  <section class="screen" id="scr-map">
+    <header class="topbar">
+      <button class="icon-btn" type="button" data-back="home" aria-label="رجوع">→</button>
+      <div class="top-title"><b>المستويات</b><small id="map-sub">مختلط · متوسط</small></div>
+      <button class="coin-pill" id="map-points" type="button"><span aria-hidden="true">🪙</span><b>0</b></button>
+    </header>
+    <div class="level-grid" id="level-grid"></div>
+    <div class="hint-box">
+      <b>كل مستوى بيفتح لما تخلّص اللي قبله.</b>
+      وجوّه المستوى الأسئلة بتصعب شوية كل ٥ أسئلة، وفيه زرار <b>«صعّب عليا»</b> لو عايز تصعّب بنفسك.
+    </div>
+  </section>
+
+  <!-- ===================== QUIZ ===================== -->
+  <section class="screen" id="scr-quiz">
+    <header class="quiz-head">
+      <button class="icon-btn" type="button" id="btn-quit" aria-label="خروج">✕</button>
+      <div class="top-title"><b id="q-level">المستوى ١</b><small id="q-count">سؤال ١ من ١٠</small></div>
+      <div class="quiz-score"><span aria-hidden="true">🪙</span><b id="q-score">0</b></div>
+    </header>
+
+    <div class="bars">
+      <div class="bar progress"><i id="bar-progress"></i></div>
+      <div class="bar timer" id="timer-wrap"><i id="bar-timer"></i><span id="timer-num">20</span></div>
+    </div>
+
+    <div class="qcard">
+      <div class="qtag" id="q-tag">سهل · ١٠٠ نقطة</div>
+      <h2 id="q-text">…</h2>
+      <div class="options" id="q-options"></div>
+    </div>
+
+    <div class="powerups" id="powerups"></div>
+    <button class="btn tiny wide" id="btn-harder" type="button">🔺 صعّب عليا</button>
+  </section>
+
+  <!-- ===================== RESULT ===================== -->
+  <section class="screen" id="scr-result">
+    <div class="result-card">
+      <div class="stars" id="res-stars" aria-hidden="true">☆☆☆</div>
+      <h2 id="res-title">خلصت المستوى</h2>
+      <p class="res-line" id="res-line"></p>
+      <div class="res-stats">
+        <div><b id="res-correct">0</b><small>صح</small></div>
+        <div><b id="res-points">0</b><small>نقاط المستوى</small></div>
+        <div><b id="res-best">0</b><small>أحسن نتيجة</small></div>
+      </div>
+      <div class="res-actions" id="res-actions"></div>
+      <div class="wallet-line">رصيدك دلوقتي: <b id="res-wallet">0</b> 🪙</div>
+    </div>
+  </section>
+
+  <!-- ===================== SHOP ===================== -->
+  <section class="screen" id="scr-shop">
+    <header class="topbar">
+      <button class="icon-btn" type="button" data-back="back" aria-label="رجوع">→</button>
+      <div class="top-title"><b>المتجر</b><small>اشتري المساعدات بنقاطك</small></div>
+      <button class="coin-pill" id="shop-points" type="button"><span aria-hidden="true">🪙</span><b>0</b></button>
+    </header>
+    <div class="shop-grid" id="shop-grid"></div>
+    <p class="foot">المساعدات بتتخزن معاك وتستخدمها وقت ما تحب جوّه الأسئلة.</p>
+  </section>
+
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="modal-backdrop" id="modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <h3 id="modal-title">عنوان</h3>
+    <p id="modal-text">نص</p>
+    <div class="modal-actions">
+      <button class="btn primary" id="modal-ok" type="button">تمام</button>
+      <button class="btn ghost" id="modal-cancel" type="button">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<script src="assets/js/questions.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
