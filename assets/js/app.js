@@ -47,6 +47,7 @@
   const AR = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
   const ar = (v) => String(v).replace(/\d/g, (d) => AR[+d]);
   const $ = (id) => document.getElementById(id);
+  const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const shuffle = (arr) => {
     const a = arr.slice();
@@ -149,28 +150,33 @@
   function paintHome() {
     document.querySelectorAll('#cat-chips .chip').forEach((b) => b.classList.toggle('on', b.dataset.cat === S.cat));
     document.querySelectorAll('#diff-row .diff').forEach((b) => b.classList.toggle('on', b.dataset.diff === S.diff));
+    const lv = $('ms-level'); if (lv) lv.textContent = ar(S.unlocked);
+    const pt = $('ms-points'); if (pt) pt.textContent = ar(S.points);
+    const it = $('ms-items'); if (it) it.textContent = ar(SHOP.reduce((n, x) => n + (S.powerups[x.id] || 0), 0));
     paintPoints();
   }
-  $('cat-chips').addEventListener('click', (e) => {
+  const catChips = $('cat-chips');
+  if (catChips) catChips.addEventListener('click', (e) => {
     const b = e.target.closest('.chip'); if (!b) return;
     S.cat = b.dataset.cat; save(); paintHome(); sfx.tap();
   });
-  $('diff-row').addEventListener('click', (e) => {
+  const diffRow = $('diff-row');
+  if (diffRow) diffRow.addEventListener('click', (e) => {
     const b = e.target.closest('.diff'); if (!b) return;
     S.diff = b.dataset.diff; save(); paintHome(); sfx.tap();
   });
-  $('btn-play').onclick = () => { sfx.tap(); paintMap(); show('map'); };
-  $('btn-shop-home').onclick = () => { backTo = 'home'; paintShop(); show('shop'); };
-  $('btn-howto').onclick = () => ask(
+  on('btn-play', () => { sfx.tap(); paintMap(); show('map'); });
+  on('btn-shop-home', () => { backTo = 'home'; paintShop(); show('shop'); });
+  on('btn-howto', () => ask(
     'إزاي تلعب؟',
     'اختار الدوري والصعوبة، وبعدين ادخل المستوى. كل مستوى ١٠ أسئلة، وكل ٥ أسئلة بيصعّبوا شوية. الإجابة الصح والسرعة بيدّوك نقاط، والنقاط بتشتري بيها مساعدات من المتجر. تخلص ٦ إجابات صح تفتح اللي بعده — ولو عايز تطلع بنفسك تقدر.',
     'فهمت', 'قفل'
-  );
-  $('btn-reset').onclick = async () => {
+  ));
+  on('btn-reset', async () => {
     const ok = await ask('تصفير التقدم', 'هتمسح النقاط والمستويات والمشتريات كلها. متأكد؟', 'امسح', 'لأ');
     if (!ok) return;
     S = JSON.parse(JSON.stringify(DEF)); save(); paintHome(); toast('تم التصفير — يلا نبدأ من جديد');
-  };
+  });
 
   /* ---------- خريطة المستويات ---------- */
   function paintMap() {
@@ -446,22 +452,22 @@
   }
 
   /* ---------- صعّب بنفسك ---------- */
-  $('btn-harder').onclick = () => {
+  on('btn-harder', () => {
     if (!G || G.locked || G.done) return;
     if (G.tierBoost >= 2) { toast('الأسئلة وصلت لأصعب درجة خلاص 😅'); return; }
     G.tierBoost++;
     sfx.tap();
     toast('🔺 تمام — من السؤال الجاي أصعب');
-  };
+  });
 
   /* ---------- خروج ---------- */
-  $('btn-quit').onclick = async () => {
+  on('btn-quit', async () => {
     if (!G) return;
     const ok = await ask('تخرج من المستوى؟', 'اللي جمعته في المستوى ده هيتلغي، والنقاط اللي في رصيدك مش هتتأثر.', 'اخرج', 'كمّل');
     if (!ok) return;
     G.done = true; clearInterval(G.timerId);
     paintMap(); show('map');
-  };
+  });
 
   /* ---------- نهاية المستوى ---------- */
   function endLevel() {

@@ -1,5 +1,5 @@
 /* كورة كويز — offline cache */
-const CACHE = 'koora-quiz-v1';
+const CACHE = 'koora-quiz-v2';
 const ASSETS = [
   './',
   './index.html',
