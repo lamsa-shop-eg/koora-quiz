@@ -245,7 +245,7 @@
           '</div>' +
         '</div>');
       $('again').onclick = () => start('tf');
-      $('home2').onclick = () => { K.show('home'); };
+      $('home2').onclick = () => { K.paintHome(); K.show('home'); };
     }, 700);
   }
 
@@ -353,8 +353,8 @@
         '<div class="wallet-line">رصيدك دلوقتي: <b>' + ar(S().points) + '</b> 🪙</div>' +
       '</div>');
     $('again').onclick = () => start(M.mode);
-    $('shop3').onclick = () => { K.show('home'); };
-    $('home3').onclick = () => { K.show('home'); };
+    $('shop3').onclick = () => { K.paintHome(); K.show('home'); };
+    $('home3').onclick = () => { K.paintHome(); K.show('home'); };
     if (pts >= 700) sfx.win();
   }
 

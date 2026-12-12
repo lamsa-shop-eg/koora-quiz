@@ -703,7 +703,7 @@
   /* ---------- واجهة بسيطة للأوضاع التانية ---------- */
   window.KQ = {
     get state() { return S; },
-    save, toast, ask, show, paintPoints, sfx, ar, on, $, startChallenge, newSeed, challengeLink,
+    save, toast, ask, show, paintPoints, paintHome, sfx, ar, on, $, startChallenge, newSeed, challengeLink,
     addPoints(n) { S.points += n; S.earned += n; save(); paintPoints(); },
     modeBest(mode, v) {
       S.modes = S.modes || {};
