@@ -1,1 +1,3 @@
 .gh.token
+*.jks
+*.keystore
